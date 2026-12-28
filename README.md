@@ -1,182 +1,84 @@
 # Network Traffic Analysis
 
-A practical investigation into how network protocols operate using Wireshark and Windows networking utilities. This project examines real network traffic to understand address resolution, connectivity, domain name resolution and TCP connection establishment.
+I built this project while learning computer networking to get a better understanding of what actually happens when my laptop communicates with other devices over a network.
 
-## Table of Contents
+Using Wireshark and a few Windows networking commands, I captured and analysed traffic from my home network. I focused on four protocols that I had previously studied in theory — ARP, ICMP, DNS and TCP.
 
-- [Overview](#overview)
-- [Objectives](#objectives)
-- [Tools and Technologies](#tools-and-technologies)
-- [Network Environment](#network-environment)
-- [Network Topology](#network-topology)
-- [Protocol Analysis](#protocol-analysis)
-- [Key Findings](#key-findings)
-- [Repository Structure](#repository-structure)
-- [Project Report](#project-report)
-- [Skills Demonstrated](#skills-demonstrated)
-- [Privacy and Ethics](#privacy-and-ethics)
+[Read the full project report](Report/Network_Traffic_Analysis_Github.pdf)
 
-## Overview
+## Tools Used
 
-As part of my networking and cybersecurity learning journey, I conducted a series of packet capture experiments on my home network.
+- Wireshark
+- Windows Command Prompt
+- diagrams.net
 
-The project focuses on understanding how different networking protocols interact across multiple layers of the TCP/IP model. Each experiment involved generating network traffic, capturing packets, inspecting protocol headers and interpreting the results.
+## Network Setup
 
-The investigation covers four fundamental networking protocols.
-
-| Protocol | Area of investigation |
-|---|---|
-| ARP | IPv4-to-MAC address resolution |
-| ICMP | Network reachability and latency |
-| DNS | Domain name resolution |
-| TCP | Connection establishment and reliability |
-
-## Objectives
-
-- Understand how devices communicate within and across networks.
-- Analyse network packets using Wireshark.
-- Examine protocol headers and their individual fields.
-- Understand the relationship between IP addresses, MAC addresses and port numbers.
-- Investigate network latency and packet delivery.
-- Develop systematic network troubleshooting skills.
-- Document practical observations and technical findings.
-
-## Tools and Technologies
-
-| Tool | Purpose |
-|---|---|
-| Wireshark | Packet capture and protocol analysis |
-| Windows Command Prompt | Traffic generation and network diagnostics |
-| ipconfig | Network configuration analysis |
-| arp | ARP cache inspection |
-| ping | Connectivity and latency testing |
-| nslookup | DNS record analysis |
-| route print | IPv4 routing table inspection |
-| curl | Generating HTTPS traffic |
-| diagrams.net | Network topology documentation |
-
-## Network Environment
-
-| Parameter | Configuration |
-|---|---|
-| Operating System | Windows 11 |
-| Network Interface | Wi-Fi |
-| IPv4 Address | 192.168.100.107 |
-| Subnet Mask | 255.255.255.0 |
-| Network ID | 192.168.100.0/24 |
-| Default Gateway | 192.168.100.1 |
-| DHCP Server | 192.168.100.1 |
-| Local DNS Server | 192.168.100.1 |
-| External DNS Resolver | 8.8.8.8 |
-| VirtualBox Interface | 192.168.56.1/24 |
-| Hyper-V Interface | 172.18.0.1/20 |
-
-## Network Topology
+The experiments were performed on my Windows laptop connected to a home Wi-Fi network. I also had VirtualBox and Hyper-V network adapters configured, although the captures were taken on the active Wi-Fi interface.
 
 ![Network Topology](Screenshots/Network-Configuration/Network-Topology.png)
 
-The Windows laptop connects to the home router through Wi-Fi. The router provides DHCP, DNS forwarding and default gateway services.
+| Configuration | Value |
+|---|---|
+| IPv4 Address | 192.168.100.107 |
+| Subnet Mask | 255.255.255.0 |
+| Default Gateway | 192.168.100.1 |
+| DHCP Server | 192.168.100.1 |
+| DNS Server | 192.168.100.1 |
 
-VirtualBox and Hyper-V interfaces operate on separate virtual subnets.
+[Network configuration screenshots](Screenshots/Network-Configuration/)
 
-[View network configuration screenshots](Screenshots/Network-Configuration/)
+## Experiments
 
-## Protocol Analysis
+### 1. ARP — Address Resolution Protocol
 
-### 1. Address Resolution Protocol (ARP)
+I started by investigating how my laptop finds the MAC address of the default gateway.
 
-**Objective**
+Initially, I couldn't see any relevant ARP packets in Wireshark, even though I was generating traffic. After checking the ARP cache using `arp -a`, I realised that my laptop already had the gateway's MAC address stored.
 
-Investigate how a computer discovers the MAC address associated with an IPv4 address on the local network.
+I cleared the gateway's ARP entry and repeated the experiment. This time, I was able to capture both the broadcast request and the unicast reply.
 
-**Methodology**
+![ARP Capture](Screenshots/ARP/ARP.png)
 
-- Inspected the existing ARP cache.
-- Removed the cached gateway entry.
-- Generated traffic towards the default gateway.
-- Captured the ARP request and reply.
-- Examined Ethernet and ARP header fields.
-
-**Wireshark display filter**
-
-```wireshark
-arp
-```
-
-**Observations**
-
-| Field | ARP Request | ARP Reply |
-|---|---|---|
-| Frame number | 175 | 176 |
-| Opcode | 1 | 2 |
-| Sender IP | 192.168.100.107 | 192.168.100.1 |
-| Target IP | 192.168.100.1 | 192.168.100.107 |
-| Transmission | Broadcast | Unicast |
-| Frame length | 42 bytes | 42 bytes |
-
-![ARP Traffic](Screenshots/ARP/ARP.png)
-
-The experiment demonstrated how ARP resolves the next-hop MAC address and how cached mappings reduce repeated broadcast traffic.
+This was one of the more useful parts of the project because it helped me understand how existing cache entries affect packet captures.
 
 [View ARP screenshots](Screenshots/ARP/)
 
----
+### 2. ICMP — Internet Control Message Protocol
 
-### 2. Internet Control Message Protocol (ICMP)
-
-**Objective**
-
-Examine network reachability, round-trip time, packet size and Echo Request/Reply behaviour.
-
-**Commands**
+I used ping to compare the response times of my default gateway and Google's public DNS server.
 
 ```cmd
 ping -n 5 -l 128 192.168.100.1
 ping -n 5 -l 128 8.8.8.8
 ```
 
-**Wireshark display filter**
+![ICMP Capture](Screenshots/ICMP/ICMP.png)
 
-```wireshark
-icmp
-```
-
-**Results**
-
-| Parameter | Default Gateway | Google Public DNS |
+| Destination | Average RTT | Packet Loss |
 |---|---:|---:|
-| Packets sent | 5 | 5 |
-| Packets received | 5 | 5 |
-| Packet loss | 0% | 0% |
-| Average RTT | 53.31 ms | 7.07 ms |
+| 192.168.100.1 | 53.31 ms | 0% |
+| 8.8.8.8 | 7.07 ms | 0% |
 
-**Packet size breakdown**
+I expected my router to respond faster than an external server. Surprisingly, the average response time was higher for the router.
+
+Looking at the individual packets, I found that a single response took approximately 254.56 ms, which significantly increased the average. The capture alone wasn't enough to determine the exact cause of the delay.
+
+I also examined how a 128-byte payload resulted in a 170-byte captured Ethernet frame.
 
 | Component | Size |
 |---|---:|
 | Ethernet header | 14 bytes |
 | IPv4 header | 20 bytes |
 | ICMP header | 8 bytes |
-| ICMP payload | 128 bytes |
-| Total captured frame | 170 bytes |
-
-![ICMP Traffic](Screenshots/ICMP/ICMP.png)
-
-An interesting observation was that the default gateway recorded a higher average RTT than the external DNS resolver. A single response of approximately 254.56 ms significantly affected the gateway's average.
-
-Temporary wireless contention or router processing delays could explain this behaviour. Further testing would be required to establish the exact cause.
+| Payload | 128 bytes |
+| **Total** | **170 bytes** |
 
 [View ICMP screenshots](Screenshots/ICMP/)
 
----
+### 3. DNS — Domain Name System
 
-### 3. Domain Name System (DNS)
-
-**Objective**
-
-Understand how DNS queries are generated, transmitted and matched with their corresponding responses.
-
-**Commands**
+For this experiment, I used `nslookup` to retrieve different types of DNS records and examined the corresponding queries and responses in Wireshark.
 
 ```cmd
 nslookup -type=A example.com 8.8.8.8
@@ -184,73 +86,32 @@ nslookup -type=AAAA example.com 8.8.8.8
 nslookup -type=MX gmail.com 8.8.8.8
 ```
 
-**Wireshark display filter**
+![DNS Capture](Screenshots/DNS/DNS.png)
 
-```wireshark
-dns
-```
+I examined three types of records.
 
-**DNS records investigated**
+- **A** — IPv4 addresses
+- **AAAA** — IPv6 addresses
+- **MX** — Mail exchange servers
 
-| Record | Domain | Purpose |
-|---|---|---|
-| A | example.com | IPv4 address resolution |
-| AAAA | example.com | IPv6 address resolution |
-| MX | gmail.com | Mail server identification |
-
-**A record query analysis**
+While analysing the A record lookup, I observed the following exchange.
 
 | Field | Query | Response |
 |---|---|---|
-| Frame number | 505 | 509 |
+| Frame | 505 | 509 |
 | Source port | 59676 | 53 |
 | Destination port | 53 | 59676 |
 | Transaction ID | 0x0002 | 0x0002 |
-| Answer records | 0 | 2 |
-| Transport protocol | UDP | UDP |
 
-![DNS Traffic](Screenshots/DNS/DNS.png)
-
-The capture demonstrated how DNS transaction identifiers, endpoint addresses, port numbers and question fields help associate responses with their original queries.
+The transaction ID remained the same while the source and destination ports reversed. This helped me understand how a DNS client matches an incoming response with its original query.
 
 [View DNS screenshots](Screenshots/DNS/)
 
----
+### 4. TCP — Transmission Control Protocol
 
-### 4. Transmission Control Protocol (TCP)
+I generated HTTPS traffic using `curl` and isolated the three packets involved in establishing a TCP connection.
 
-**Objective**
-
-Analyse the TCP three-way handshake and understand how sequence and acknowledgement numbers establish a connection.
-
-**Command**
-
-```cmd
-curl -I https://example.com
-```
-
-**Wireshark display filter**
-
-```wireshark
-frame.number >= 489 && frame.number <= 491
-```
-
-**TCP three-way handshake**
-
-```text
-Client                                      Server
-Port 60511                                  Port 443
-   |                                            |
-   |------------ SYN, Seq=0 ------------------>|
-   |                                            |
-   |<------- SYN-ACK, Seq=0, Ack=1 ------------|
-   |                                            |
-   |------------ ACK, Seq=1, Ack=1 ----------->|
-   |                                            |
-   |          Connection established            |
-```
-
-**Captured handshake**
+![TCP Handshake](Screenshots/TCP/TCP-Handshake.png)
 
 | Frame | Flags | Source Port | Destination Port | Seq | Ack |
 |---|---|---:|---:|---:|---:|
@@ -258,122 +119,54 @@ Port 60511                                  Port 443
 | 490 | SYN, ACK | 443 | 60511 | 0 | 1 |
 | 491 | ACK | 60511 | 443 | 1 | 1 |
 
-*Sequence and acknowledgement numbers are displayed using Wireshark's relative numbering.*
+Wireshark's relative sequence numbers are used in the table above.
 
-![TCP Three-Way Handshake](Screenshots/TCP/TCP-Handshake.png)
+I traced the sequence and acknowledgement numbers across all three packets. I could see how the SYN flag consumed one sequence number even though the segment carried no application data.
 
-**Observations**
-
-- The SYN flag consumes one sequence number.
-- Source and destination ports reverse when the server responds.
-- Both endpoints synchronise their initial sequence numbers.
-- The SYN and SYN-ACK segments contain TCP options.
-- The final ACK completes the normal three-way handshake once received by the server.
-- Application data follows connection establishment in this capture.
+I also compared the TCP header lengths and examined the options negotiated during connection establishment.
 
 [View TCP screenshots](Screenshots/TCP/)
 
-## Protocol Comparison
+## What I Learned
 
-| Protocol | TCP/IP Layer | Port Usage | Primary Function |
-|---|---|---|---|
-| ARP | Link | None | Address resolution |
-| ICMP | Internet | None | Diagnostics and error reporting |
-| DNS | Application | UDP/TCP 53 | Name resolution |
-| TCP | Transport | Application-dependent | Reliable, ordered delivery |
+Before working on this project, I was familiar with these protocols individually. Capturing the traffic helped me understand how they operate in an actual network environment.
 
-## Troubleshooting Experience
+Some of my main takeaways were:
 
-During the initial ARP experiment, Wireshark displayed no relevant ARP packets despite successful communication with the gateway.
+- How the routing table and ARP cache work together.
+- Why an ARP request may be missing from a packet capture.
+- How protocol headers contribute to the overall packet size.
+- How a single latency spike can affect average response times.
+- How DNS queries and responses are matched.
+- How TCP sequence and acknowledgement numbers change during a handshake.
 
-After inspecting the ARP cache, I discovered that the gateway's MAC address was already stored locally. The operating system could therefore transmit Ethernet frames without performing another ARP resolution.
-
-Removing the cached gateway entry and generating fresh traffic produced the expected ARP exchange.
-
-This experiment demonstrated the importance of considering existing network state when troubleshooting packet captures.
-
-## Key Findings
-
-- ARP caching reduces unnecessary broadcast traffic.
-- Ethernet destination addresses depend on the next hop.
-- ICMP identifiers and sequence numbers help match requests and replies.
-- Individual latency spikes can significantly influence average RTT.
-- DNS responses can be correlated with their original queries.
-- TCP establishes communication through sequence number synchronisation.
-- Packet captures provide valuable evidence for diagnosing network behaviour.
+I also became more comfortable navigating Wireshark, applying display filters and interpreting individual packet fields.
 
 ## Repository Structure
 
 ```text
 Network-Traffic-Analysis/
-│
 ├── Report/
-│   └── Network_Traffic_Analysis_Github.pdf
-│
 ├── Screenshots/
-│   ├── Network-Configuration/
 │   ├── ARP/
 │   ├── ICMP/
 │   ├── DNS/
-│   └── TCP/
-│
-├── README.md
-└── LICENSE
+│   ├── TCP/
+│   └── Network-Configuration/
+├── LICENSE
+└── README.md
 ```
 
-## Project Report
+## Privacy
 
-The complete technical report contains the experimental methodology, packet-level observations, network topology, protocol comparisons, troubleshooting experience and conclusions.
+All experiments were performed on my own laptop using my home network. Device identifiers have been anonymised in the published screenshots and report.
 
-[View the complete project report (PDF)](Report/Network_Traffic_Analysis_Github.pdf)
-
-## Skills Demonstrated
-
-- Network traffic analysis
-- Packet capture and inspection
-- Wireshark display filtering
-- TCP/IP networking fundamentals
-- IPv4 addressing and subnetting
-- Ethernet frame analysis
-- ARP cache interpretation
-- ICMP latency analysis
-- DNS record interpretation
-- TCP header analysis
-- Network troubleshooting
-- Technical documentation
-
-## Privacy and Ethics
-
-All experiments were conducted using my own computer and an authorised home network environment.
-
-The published screenshots use anonymised device identifiers where appropriate. Selected private IPv4 addresses are retained to preserve the educational context of the network topology.
-
-No vulnerability exploitation or unauthorised network testing was performed.
-
-## Limitations
-
-The experiments were conducted on a single home network over a limited observation period. The results represent the behaviour observed during those particular captures.
-
-Additional experiments across different network environments would provide a broader understanding of protocol behaviour and performance.
-
-## Future Improvements
-
-- DHCP DORA packet analysis
-- TCP retransmission and flow control analysis
-- TLS handshake analysis
-- IPv6 and NDP analysis
-- Automated packet analysis using Python
-- Virtual network traffic comparison
+The original packet captures are intended to remain private, as they may contain unrelated network traffic and device-specific information.
 
 ## Author
 
-**Saif Ahamed**
-
+**Saif Ahamed**  
 Integrated B.Tech + M.Tech in Information Technology  
 ABV-IIITM Gwalior
 
-[GitHub Profile](https://github.com/Red-panda-0601)
-
-## License
-
-This project is distributed under the [MIT License](LICENSE).
+[GitHub](https://github.com/Red-panda-0601)
